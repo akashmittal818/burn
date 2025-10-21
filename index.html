@@ -1,158 +1,893 @@
-
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>BURN YOUR X</title>
-  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;700&display=swap" rel="stylesheet">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Rememfur Demo — Landing + Create Memorial</title>
+  <meta name="description" content="Rememfur demo: homepage + create memorial flow with IndexedDB drafts and quota." />
+  <!-- Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=Playfair+Display:wght@400;700&display=swap" rel="stylesheet">
   <style>
-    body {
-      margin: 0;
-      font-family: 'Chakra Petch', sans-serif;
-      background: radial-gradient(#0a0a0a, #000);
-      color: #fff;
-    }
-    header {
-      background: #ff0033;
-      padding: 1rem 2rem;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-    header h1 {
-      margin: 0;
-      font-size: 1.75rem;
-    }
-    .hero {
-      background: linear-gradient(to bottom, #0a0a0a, #111);
-      text-align: center;
-      padding: 4rem 2rem;
-    }
-    .hero img {
-      width: 300px;
-      max-width: 90%;
-      border-radius: 1rem;
-      box-shadow: 0 0 30px rgba(255, 0, 0, 0.4);
-      margin-bottom: 2rem;
-    }
-    .hero h2 {
-      font-size: 2.5rem;
-      margin-bottom: 1rem;
-    }
-    .hero p {
-      font-size: 1.25rem;
-      color: #ccc;
-      max-width: 600px;
-      margin: 0 auto 2rem;
-    }
-    .sold-out-btn {
-      background: #888;
-      padding: 1rem 2rem;
-      font-weight: bold;
-      font-size: 1rem;
-      color: #333;
-      border-radius: 2rem;
-      border: none;
-      cursor: not-allowed;
+    /* ===== Design tokens ===== */
+    :root{
+      --color-bg:#F8F5F1; --color-primary:#EAD8C0; --color-secondary:#C8B6A6; --color-accent:#A97C50;
+      --color-text:#2F2F2F; --color-muted:#6D6D6D; --color-success:#88A397; --color-error:#C65B5B;
+      --font-heading:"Playfair Display",serif; --font-body:"Inter",sans-serif;
+      --space-md:16px; --container:1200px;
+      --btn-radius:12px; --radius-lg:20px;
+      --elev-low: 0 4px 12px rgba(0,0,0,0.06);
+      --quota-limit-bytes: 209715200; /* 200 MB default */
     }
 
-    section {
-      padding: 3rem 2rem;
-      text-align: center;
-      max-width: 900px;
-      margin: auto;
+    /* ===== Reset & base ===== */
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0;font-family:var(--font-body);color:var(--color-text);background:linear-gradient(180deg,#fff,#FBF8F6);-webkit-font-smoothing:antialiased}
+    img{max-width:100%;height:auto;display:block}
+    a{color:inherit;text-decoration:none}
+    .wrap{max-width:var(--container);margin:0 auto;padding:0 var(--space-md)}
+
+    /* ===== Header / Nav ===== */
+    header{position:sticky;top:0;background:rgba(255,255,255,0.85);backdrop-filter:blur(6px);border-bottom:1px solid rgba(47,47,47,0.04);z-index:100}
+    .nav{height:72px;display:flex;align-items:center;justify-content:space-between;padding:0 var(--space-md)}
+    .brand{display:flex;align-items:center;gap:12px}
+    .brand-logo{width:44px;height:44px;border-radius:10px;background:linear-gradient(135deg,var(--color-primary),var(--color-secondary));display:flex;align-items:center;justify-content:center;font-weight:700;color:#fff;font-family:var(--font-heading)}
+    nav ul{display:flex;gap:18px;align-items:center;margin:0;padding:0;list-style:none}
+    .cta{background:var(--color-accent);color:#fff;padding:10px 16px;border-radius:var(--btn-radius);box-shadow:var(--elev-low);font-weight:600}
+    .btn-ghost{border:1px solid var(--color-accent);padding:8px 12px;border-radius:10px;color:var(--color-accent);background:transparent}
+
+    /* ===== Sections ===== */
+    main{padding:20px 0}
+    .hero{padding:48px 0 36px;display:grid;grid-template-columns:1fr 420px;gap:32px;align-items:center}
+    .hero-left h1{font-family:var(--font-heading);font-size:42px;margin:0 0 8px}
+    .hero-left p{margin:0 0 18px;color:var(--color-muted);max-width:60ch}
+    .hero-illustration{background:linear-gradient(180deg,#fffaf6,#f7efe6);border-radius:20px;padding:20px;box-shadow:var(--elev-low);display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;min-height:260px}
+
+    /* carousel */
+    .carousel{position:relative;display:flex;gap:16px;overflow:hidden;padding-bottom:6px}
+    .carousel-track{display:flex;gap:16px;transition:transform 320ms ease}
+    .mem-card{min-width:300px;background:#fff;border-radius:16px;padding:16px;box-shadow:var(--elev-low);border:1px solid rgba(0,0,0,0.03)}
+    .mem-photo{height:160px;border-radius:12px;overflow:hidden;background:#efe6db;display:flex;align-items:center;justify-content:center;color:var(--color-muted)}
+    .paws{display:inline-flex;align-items:center;gap:8px;color:var(--color-muted);font-size:14px}
+    .carousel-controls{position:absolute;right:0;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px}
+
+    /* marketplace */
+    .market-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:8px}
+    .product{background:#fff;padding:14px;border-radius:12px;box-shadow:var(--elev-low);border:1px solid rgba(0,0,0,0.03)}
+    .badge{display:inline-block;padding:6px 8px;border-radius:999px;font-size:12px;background:var(--color-success);color:#fff}
+
+    /* newsletter */
+    .newsletter{display:flex;gap:12px;align-items:center;margin-top:12px}
+    .newsletter input{flex:1;padding:12px;border-radius:12px;border:1px solid #e6e0da;font-size:15px}
+    .subscribe{padding:12px 18px;border-radius:12px;background:var(--color-accent);color:#fff;border:none;font-weight:600}
+
+    /* footer */
+    footer{background:var(--color-primary);color:var(--color-text);padding:28px 0;border-top:1px solid rgba(0,0,0,0.04)}
+
+    /* responsive */
+    @media (max-width:1000px){
+      .hero{grid-template-columns:1fr; padding:36px 0}
+      .market-grid{grid-template-columns:repeat(2,1fr)}
+    }
+    @media (max-width:640px){
+      nav ul{display:none}
+      .market-grid{grid-template-columns:1fr}
+      .mem-card{min-width:260px}
     }
 
-    .mockup img {
-      max-width: 400px;
-      width: 90%;
-      border-radius: 1rem;
-      box-shadow: 0 0 40px rgba(255, 100, 100, 0.3);
-    }
+    /* ===== Create Memorial styles (component library pieces) ===== */
+    .panel{background:#fff;border-radius:16px;padding:20px;box-shadow:var(--elev-low);border:1px solid rgba(0,0,0,0.03)}
+    .flex{display:flex;gap:18px}
+    .col-left{flex:1}
+    .col-right{width:320px}
+    label{display:block;font-weight:600;margin-bottom:6px}
+    input[type="text"], input[type="date"], textarea, select {width:100%;padding:10px;border-radius:8px;border:1px solid #e6e0da;font-size:15px}
+    textarea{min-height:140px;resize:vertical}
+    .field{margin-bottom:14px}
+    .muted{color:var(--color-muted);font-size:14px}
+    .step-pill{padding:8px 12px;border-radius:999px;background:#faf6f2;color:var(--color-muted);font-size:13px;display:inline-block;margin-right:8px}
+    .step-pill.active{background:var(--color-accent);color:#fff}
+    .progress{height:12px;background:#EEE;border-radius:999px;overflow:hidden;margin-top:12px}
+    .progress > i{display:block;height:100%;background:linear-gradient(90deg,var(--color-accent),var(--color-secondary));width:0%;transition:width 220ms ease}
 
-    .manifesto, .drop {
-      background: #111;
-      border: 2px solid #ff0033;
-      border-radius: 1rem;
-      margin-top: 2rem;
-      padding: 2rem;
-      text-align: left;
-    }
+    .uploader{border:2px dashed #efe6db;padding:12px;border-radius:10px;text-align:center;cursor:pointer}
+    .thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+    .thumb{width:84px;height:84px;border-radius:8px;overflow:hidden;background:#f4efe9;display:flex;align-items:center;justify-content:center;position:relative}
+    .thumb img{width:100%;height:100%;object-fit:cover}
+    .thumb .rm{position:absolute;top:6px;right:6px;background:rgba(0,0,0,0.5);color:#fff;border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-size:12px;cursor:pointer}
 
-    .manifesto h3, .drop h3 {
-      color: #ff0033;
-    }
+    .preview {background:#FBF8F6;border-radius:12px;padding:12px}
+    .actions{display:flex;justify-content:space-between;align-items:center;margin-top:18px}
+    .badge-soft{display:inline-block;background:#e6b8b8;color:#fff;padding:6px 10px;border-radius:999px;font-size:13px}
 
-    ul {
-      padding-left: 1.2rem;
-    }
+    /* quota */
+    .quota-bar{height:8px;background:#f1efe8;border-radius:999px;overflow:hidden;margin-top:8px}
+    .quota-bar > i{display:block;height:100%;background:linear-gradient(90deg,#88A397,#A97C50);width:0%;transition:width 200ms ease}
+    .quota-warning{background:#FFF2F2;border-left:4px solid var(--color-error);padding:10px;border-radius:8px;margin:10px 0;color:var(--color-text)}
+    .quota-info{font-size:13px;color:var(--color-muted);margin-top:6px}
 
-    ul li {
-      margin-bottom: 0.5rem;
-    }
-
-    footer {
-      text-align: center;
-      font-size: 0.875rem;
-      padding: 2rem;
-      color: #666;
-    }
-
-    @media (max-width: 600px) {
-      .hero h2 {
-        font-size: 2rem;
-      }
-      .hero p {
-        font-size: 1rem;
-      }
-    }
+    /* small helpers */
+    .hidden{display:none}
   </style>
 </head>
 <body>
-
+  <!-- Header -->
   <header>
-    <h1>BURN YOUR X</h1>
-    <span>Drop 001</span>
+    <div class="nav wrap" role="banner">
+      <div class="brand" role="img" aria-label="Rememfur brand">
+        <div class="brand-logo">r</div>
+        <div>
+          <div style="font-family:var(--font-heading)">rememfur</div>
+          <div class="muted" style="font-size:12px">always remembered</div>
+        </div>
+      </div>
+
+      <nav aria-label="Primary navigation">
+        <ul>
+          <li><a href="#" data-nav="home">Home</a></li>
+          <li><a href="#" data-nav="create">Create</a></li>
+          <li><a href="#" data-nav="community">Community</a></li>
+          <li><a href="#" data-nav="market">Marketplace</a></li>
+          <li><a href="#" data-nav="wellness">Wellness</a></li>
+        </ul>
+      </nav>
+
+      <div style="display:flex;gap:10px;align-items:center">
+        <div style="text-align:right">
+          <div class="muted" style="font-size:12px">Storage</div>
+          <div id="storageBadge" style="font-weight:700">—</div>
+        </div>
+        <button class="btn-ghost" id="nav-create">Create</button>
+        <a class="cta" href="#" id="nav-create-cta">Create Memorial</a>
+      </div>
+    </div>
   </header>
 
-  <section class="hero">
-    <img src="BurnYourX_FigmaAsset.png" alt="Burn Your X Matchbox">
-    <h2>Limited Ritual Kit of Closure</h2>
-    <p>One ceremonial match to destroy memory, meaning, and regret. Minimal. Absurd. Definitive.</p>
-    <button class="sold-out-btn">SOLD OUT</button>
-  </section>
+  <!-- Main content area (switchable sections) -->
+  <main class="wrap" id="mainContent">
+    <!-- HOME SECTION -->
+    <section id="homeSection">
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-left">
+          <h1 id="hero-title">Because love never really leaves.</h1>
+          <p>Create a peaceful memorial to honor your pet, connect with others who understand, and explore curated memory keepsakes.</p>
 
-  <section class="mockup">
-    <h2>🔥 Not Just Fire. A Statement.</h2>
-    <p>Matte black box. Gloss "X". One match. Velvet cushioning. Numbered. Certified Flame of Closure.</p>
-    <img src="BurnYourX_FigmaAsset.png" alt="Burn Your X Product Mockup">
-  </section>
+          <div style="display:flex;gap:12px;align-items:center">
+            <a class="cta" href="#" data-nav="create">Create a Memorial</a>
+            <a class="btn-ghost" href="#" data-nav="community">Join the Community</a>
+            <a class="btn-ghost" href="#" data-nav="market">Explore Marketplace</a>
+          </div>
 
-  <section class="manifesto">
-    <h3>💀 The Manifesto</h3>
-    <p>This isn’t a product. This is performative healing. Designed to satirize wellness. Ideal for digital heartbreak and attention-fueled grief.</p>
-    <ul>
-      <li>Mocks self-help therapy culture</li>
-      <li>Turns pain into performance</li>
-      <li>Weaponizes minimalism</li>
-    </ul>
-  </section>
+          <div style="margin-top:20px" class="muted">Featured quote: “Until one has loved an animal, a part of one’s soul remains unawakened.” — Anatole France</div>
+        </div>
 
-  <section class="drop">
-    <h3>💸 The Drop</h3>
-    <ul>
-      <li><strong>Date:</strong> February 15 (Anti-Valentine’s Day)</li>
-      <li><strong>Price:</strong> $149 – cheaper than therapy</li>
-      <li><strong>Includes:</strong> 1 match, certificate of emotional arson, QR ritual link</li>
-      <li><strong>Viral Hooks:</strong> TikTok rituals, confessional wall, #BurnYourX movement</li>
-    </ul>
-    <p><em>Apply to be chosen. Closure isn’t bought. It’s earned.</em></p>
-  </section>
+        <aside class="hero-illustration" aria-hidden="false">
+          <div style="width:320px;height:200px;border-radius:12px;background:repeating-linear-gradient(45deg,#f3eee8 0 6px,#efe6db 6px 12px);display:flex;align-items:center;justify-content:center;color:var(--color-muted);font-weight:600">Candle • Paw</div>
+          <div class="muted center">A quiet place to remember. Start a memorial in minutes.</div>
+        </aside>
+      </section>
 
+      <!-- FEATURED MEMORIALS -->
+      <section aria-labelledby="featured-title" style="margin-top:24px">
+        <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:12px">
+          <h2 id="featured-title" style="font-family:var(--font-heading);font-size:22px;margin:0">Featured Memorials</h2>
+          <div class="muted">Stories of love, loss and comfort shared by our community</div>
+        </div>
+
+        <div class="carousel" aria-roledescription="carousel" id="featuredCarousel" data-carousel>
+          <div class="carousel-track" role="list">
+            <article class="mem-card" role="listitem" tabindex="0">
+              <div class="mem-photo" role="img" aria-label="Photo of Pinku">Pinku — golden retriever</div>
+              <div style="margin-top:12px">
+                <h3 style="margin:8px 0 4px;font-size:18px">Pinku • 2010–2024</h3>
+                <p class="muted">“You made every day brighter.”</p>
+                <div class="paws">🐾 214</div>
+              </div>
+            </article>
+
+            <article class="mem-card" role="listitem" tabindex="0">
+              <div class="mem-photo" role="img" aria-label="Photo of Mimi">Mimi — cat</div>
+              <div style="margin-top:12px">
+                <h3 style="margin:8px 0 4px;font-size:18px">Mimi • 2012–2024</h3>
+                <p class="muted">“A small friend with a large heart.”</p>
+                <div class="paws">🐾 98</div>
+              </div>
+            </article>
+
+            <article class="mem-card" role="listitem" tabindex="0">
+              <div class="mem-photo" role="img" aria-label="Photo of Coco">Coco — parrot</div>
+              <div style="margin-top:12px">
+                <h3 style="margin:8px 0 4px;font-size:18px">Coco • 2015–2024</h3>
+                <p class="muted">“Your songs still echo in our home.”</p>
+                <div class="paws">🐾 64</div>
+              </div>
+            </article>
+          </div>
+
+          <div class="carousel-controls" aria-hidden="false">
+            <button aria-label="Previous" data-carousel-prev style="background:#fff;border:1px solid rgba(0,0,0,0.06);padding:8px;border-radius:10px">◀</button>
+            <button aria-label="Next" data-carousel-next style="background:#fff;border:1px solid rgba(0,0,0,0.06);padding:8px;border-radius:10px">▶</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- MARKETPLACE PREVIEW -->
+      <section style="margin-top:28px" aria-labelledby="market-title">
+        <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:12px">
+          <h2 id="market-title" style="font-family:var(--font-heading);font-size:22px;margin:0">Marketplace Picks</h2>
+          <div class="muted">Curated & vet-reviewed items for keepsakes and daily care</div>
+        </div>
+
+        <div class="market-grid" role="list">
+          <div class="product" role="listitem">
+            <div style="height:120px;border-radius:10px;background:linear-gradient(180deg,#fff,#f4efe9);display:flex;align-items:center;justify-content:center">Pawprint Pillow</div>
+            <div style="font-weight:600;margin:8px 0 6px">Custom Pawprint Pillow</div>
+            <div class="muted">₹899 • Soft cotton</div>
+            <div style="margin-top:8px"><span class="badge" aria-hidden="true">Vet Approved</span></div>
+          </div>
+
+          <div class="product" role="listitem">
+            <div style="height:120px;border-radius:10px;background:linear-gradient(180deg,#fff,#f4efe9);display:flex;align-items:center;justify-content:center">Framed Photo</div>
+            <div style="font-weight:600;margin:8px 0 6px">Framed Memory Photo (8x10)</div>
+            <div class="muted">₹1299 • Includes engraving</div>
+          </div>
+
+          <div class="product" role="listitem">
+            <div style="height:120px;border-radius:10px;background:linear-gradient(180deg,#fff,#f4efe9);display:flex;align-items:center;justify-content:center">Donation Card</div>
+            <div style="font-weight:600;margin:8px 0 6px">Donate in Their Name</div>
+            <div class="muted">Support local shelters</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- NEWSLETTER -->
+      <section style="margin-top:28px">
+        <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:8px">
+          <h2 style="font-family:var(--font-heading);font-size:22px;margin:0">Stay connected</h2>
+          <div class="muted">Healing stories, tips, and events in your inbox</div>
+        </div>
+        <form class="newsletter" onsubmit="event.preventDefault();alert('Thanks — demo subscription registered')">
+          <input type="email" aria-label="Email address" placeholder="Your email address" required>
+          <button class="subscribe" type="submit">Subscribe</button>
+        </form>
+      </section>
+    </section>
+
+    <!-- CREATE MEMORIAL SECTION -->
+    <section id="createSection" class="hidden" aria-labelledby="createTitle" style="margin-top:24px">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px">
+        <div>
+          <h2 id="createTitle" style="font-family:var(--font-heading);margin:0">Create a Memorial</h2>
+          <div class="muted">Step-by-step. Drafts saved locally (IndexedDB + localStorage)</div>
+        </div>
+        <div style="text-align:right">
+          <div class="muted" style="font-size:12px">Storage</div>
+          <div id="storageBadgeTop" style="font-weight:700">—</div>
+          <div class="muted" id="quotaInfoSmallTop" style="font-size:12px"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <div>
+            <span class="step-pill active" data-step-indicator>Template</span>
+            <span class="step-pill" data-step-indicator>Pet</span>
+            <span class="step-pill" data-step-indicator>Media</span>
+            <span class="step-pill" data-step-indicator>Tribute</span>
+            <span class="step-pill" data-step-indicator>Privacy</span>
+            <span class="step-pill" data-step-indicator>Gifts</span>
+          </div>
+          <div class="muted">Draft status: <span id="draftStatus">No draft</span></div>
+        </div>
+
+        <div class="progress" aria-hidden="true"><i></i></div>
+
+        <div id="quotaBanner" class="quota-warning hidden" role="alert"></div>
+
+        <div style="height:18px"></div>
+
+        <form id="memorialForm" novalidate>
+          <div class="flex">
+            <div class="col-left">
+              <!-- Step 1: Template -->
+              <section data-step="1" class="step" aria-label="Template selection">
+                <h3 style="font-family:var(--font-heading);margin-top:0">1. Choose a template</h3>
+                <p class="muted">Pick a layout that reflects your pet’s spirit.</p>
+                <div style="display:flex;gap:12px;margin-top:12px">
+                  <label style="cursor:pointer">
+                    <input type="radio" name="template" value="classic" checked hidden>
+                    <div style="width:140px;padding:12px;border-radius:10px;background:#fff;border:1px solid #efe6db;box-shadow:var(--elev-low)">
+                      <div style="height:70px;background:linear-gradient(180deg,#fff,#f4efe9);border-radius:6px;margin-bottom:8px"></div>
+                      <div class="muted">Classic</div>
+                    </div>
+                  </label>
+                  <label style="cursor:pointer">
+                    <input type="radio" name="template" value="modern" hidden>
+                    <div style="width:140px;padding:12px;border-radius:10px;background:#fff;border:1px solid #efe6db;box-shadow:var(--elev-low)">
+                      <div style="height:70px;background:linear-gradient(180deg,#fff,#f7f4f0);border-radius:6px;margin-bottom:8px"></div>
+                      <div class="muted">Modern</div>
+                    </div>
+                  </label>
+                  <label style="cursor:pointer">
+                    <input type="radio" name="template" value="photo" hidden>
+                    <div style="width:140px;padding:12px;border-radius:10px;background:#fff;border:1px solid #efe6db;box-shadow:var(--elev-low)">
+                      <div style="height:70px;background:linear-gradient(180deg,#fff,#f6f6f6);border-radius:6px;margin-bottom:8px"></div>
+                      <div class="muted">Photo-first</div>
+                    </div>
+                  </label>
+                </div>
+              </section>
+
+              <!-- Step 2: Pet profile -->
+              <section data-step="2" class="step hidden" aria-label="Pet profile">
+                <h3 style="font-family:var(--font-heading);margin-top:0">2. Pet profile</h3>
+                <div class="field">
+                  <label for="petName">Pet's name *</label>
+                  <input id="petName" name="petName" type="text" required placeholder="Bella">
+                  <div class="muted">Use the name you called them — this will be displayed prominently.</div>
+                </div>
+
+                <div style="display:flex;gap:12px">
+                  <div style="flex:1" class="field">
+                    <label for="petSpecies">Species</label>
+                    <select id="petSpecies" name="petSpecies">
+                      <option value="dog">Dog</option>
+                      <option value="cat">Cat</option>
+                      <option value="bird">Bird</option>
+                      <option value="other">Other</option>
+                    </select>
+                  </div>
+                  <div style="flex:1" class="field">
+                    <label for="petBreed">Breed / Type</label>
+                    <input id="petBreed" name="petBreed" type="text" placeholder="Labrador, Mix, etc.">
+                  </div>
+                </div>
+
+                <div style="display:flex;gap:12px">
+                  <div style="flex:1" class="field">
+                    <label for="petDob">Date of birth</label>
+                    <input id="petDob" name="petDob" type="date">
+                  </div>
+                  <div style="flex:1" class="field">
+                    <label for="petDod">Date of passing</label>
+                    <input id="petDod" name="petDod" type="date">
+                  </div>
+                </div>
+
+                <div class="field">
+                  <label for="petShort">A short line about them</label>
+                  <input id="petShort" name="petShort" type="text" placeholder="My forever morning buddy">
+                </div>
+              </section>
+
+              <!-- Step 3: Media -->
+              <section data-step="3" class="step hidden" aria-label="Media upload">
+                <h3 style="font-family:var(--font-heading);margin-top:0">3. Upload photos & videos</h3>
+                <p class="muted">Add photos and short videos. Files are persisted locally (IndexedDB) for drafts.</p>
+
+                <div id="uploader" class="uploader" tabindex="0" role="button" aria-label="Add photos or videos">
+                  Click or drop files here to add (images & short videos)
+                  <input id="fileInput" type="file" accept="image/*,video/*" multiple style="display:none">
+                </div>
+
+                <div class="quota-bar" aria-hidden="true"><i id="quotaBar" style="width:0%"></i></div>
+                <div class="thumbs" id="thumbs" aria-live="polite"></div>
+              </section>
+
+              <!-- Step 4: Tribute -->
+              <section data-step="4" class="step hidden" aria-label="Tribute text">
+                <h3 style="font-family:var(--font-heading);margin-top:0">4. Write a tribute</h3>
+                <p class="muted">Share the story — there is no right or wrong way to do this.</p>
+                <div class="field">
+                  <label for="tribute">Tribute / Story *</label>
+                  <textarea id="tribute" name="tribute" required placeholder="Write about your beloved companion..."></textarea>
+                  <div class="muted">Tip: Start with a favourite memory: “The day he learned to fetch…”</div>
+                </div>
+              </section>
+
+              <!-- Step 5: Privacy -->
+              <section data-step="5" class="step hidden" aria-label="Privacy and sharing">
+                <h3 style="font-family:var(--font-heading);margin-top:0">5. Privacy</h3>
+                <div class="field">
+                  <label>Who can see this memorial?</label>
+                  <div style="display:flex;gap:8px;flex-wrap:wrap">
+                    <label style="cursor:pointer"><input type="radio" name="privacy" value="public" checked hidden><div class="step-pill">Public</div></label>
+                    <label style="cursor:pointer"><input type="radio" name="privacy" value="shared" hidden><div class="step-pill">Shared</div></label>
+                    <label style="cursor:pointer"><input type="radio" name="privacy" value="private" hidden><div class="step-pill">Private</div></label>
+                  </div>
+                </div>
+
+                <div class="field">
+                  <label for="notifyEmail">Send notifications to (optional)</label>
+                  <input id="notifyEmail" name="notifyEmail" type="text" placeholder="friend@example.com">
+                  <div class="muted">Add an email to receive a notification when someone leaves a condolence.</div>
+                </div>
+              </section>
+
+              <!-- Step 6: Gifts -->
+              <section data-step="6" class="step hidden" aria-label="Condolence gifts">
+                <h3 style="font-family:var(--font-heading);margin-top:0">6. Memory gifts (optional)</h3>
+                <p class="muted">Add keepsakes to offer to guests (demo).</p>
+                <div style="display:flex;gap:10px;flex-wrap:wrap">
+                  <label style="cursor:pointer"><input type="checkbox" name="gifts" value="frame" hidden><div style="padding:10px;border-radius:10px;background:#fff;border:1px solid #efe6db">Framed Photo</div></label>
+                  <label style="cursor:pointer"><input type="checkbox" name="gifts" value="pillow" hidden><div style="padding:10px;border-radius:10px;background:#fff;border:1px solid #efe6db">Pawprint Pillow</div></label>
+                  <label style="cursor:pointer"><input type="checkbox" name="gifts" value="donation" hidden><div style="padding:10px;border-radius:10px;background:#fff;border:1px solid #efe6db">Donate in name</div></label>
+                </div>
+              </section>
+
+              <!-- Step 7: Preview -->
+              <section data-step="7" class="step hidden" aria-label="Preview & Publish">
+                <h3 style="font-family:var(--font-heading);margin-top:0">Preview & Publish</h3>
+                <div class="preview" id="previewArea" tabindex="0" aria-live="polite">
+                  <h3 id="previewName">[Pet Name]</h3>
+                  <div class="muted" id="previewMeta">DOB — DOD</div>
+                  <p id="previewStory" style="margin-top:10px">[Tribute will appear here]</p>
+                  <div id="previewThumbs" style="display:flex;gap:8px;margin-top:10px"></div>
+                </div>
+                <div class="muted" style="margin-top:10px">When you publish, the memorial is created (demo: JSON payload shown).</div>
+              </section>
+
+              <input type="hidden" name="formStep" id="formStep" value="1">
+            </div>
+
+            <!-- Right column -->
+            <aside class="col-right">
+              <div class="muted" style="font-size:13px;margin-bottom:10px">Tips & Support</div>
+              <div style="background:#FFF8F4;padding:12px;border-radius:10px;border:1px solid #efe6db">
+                <div class="muted">Not sure what to write? Start with "I remember when..."</div>
+                <div style="height:10px"></div>
+                <div class="muted"><strong>Need help?</strong> Reach out to support.</div>
+              </div>
+
+              <div style="height:14px"></div>
+              <div class="muted">Quick actions</div>
+              <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
+                <button id="prevBtn" type="button" class="btn-ghost" style="background:transparent;color:var(--color-accent);border:1px solid #cbb49a">Previous</button>
+                <button id="nextBtn" type="button">Next</button>
+              </div>
+
+              <div style="height:18px"></div>
+              <div class="muted">Draft actions</div>
+              <div style="display:flex;gap:8px;margin-top:8px">
+                <button id="exportJson" type="button" class="btn-ghost" style="background:transparent;color:var(--color-accent);border:1px dashed #cbb49a">Export JSON</button>
+                <button id="publishBtn" type="button" style="background:var(--color-success);color:#fff">Publish</button>
+              </div>
+
+              <div style="height:16px"></div>
+              <div style="display:flex;gap:8px">
+                <button id="loadDraft" class="btn-ghost" style="background:transparent;border:1px dashed #cbb49a;color:var(--color-accent)">Load Draft</button>
+                <button id="clearDraft" class="btn-ghost" style="background:transparent;border:1px dashed #cbb49a;color:var(--color-accent)">Clear Draft</button>
+              </div>
+            </aside>
+          </div>
+
+          <div class="actions" style="margin-top:12px">
+            <div class="muted">You can come back — changes autosave. <span class="badge-soft" id="autosaveBadge">Autosave: off</span></div>
+            <div><button id="backHome" type="button" class="btn-ghost" style="background:transparent;color:var(--color-accent);border:1px dashed #cbb49a">Back to Home</button></div>
+          </div>
+        </form>
+      </div>
+
+      <div style="height:12px"></div>
+      <div class="muted" style="font-size:13px">Demo note: draft data is local to your browser. Files are stored in IndexedDB.</div>
+    </section>
+
+    <!-- Placeholder community/others to satisfy nav -->
+    <section id="communitySection" class="hidden" style="margin-top:24px">
+      <h2 style="font-family:var(--font-heading)">Community</h2>
+      <p class="muted">Community feed placeholder — coming soon in demo.</p>
+    </section>
+
+    <section id="marketSection" class="hidden" style="margin-top:24px">
+      <h2 style="font-family:var(--font-heading)">Marketplace</h2>
+      <p class="muted">Marketplace placeholder — demo shows preview on Home.</p>
+    </section>
+
+    <section id="wellnessSection" class="hidden" style="margin-top:24px">
+      <h2 style="font-family:var(--font-heading)">Wellness</h2>
+      <p class="muted">Wellness resources placeholder.</p>
+    </section>
+  </main>
+
+  <!-- Footer -->
   <footer>
-    &copy; 2025 Burn Your X. All flames symbolic. Therapy not included.
+    <div class="wrap">
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px">
+        <div>
+          <strong>Rememfur</strong>
+          <div class="muted" style="margin-top:8px">A compassionate space for remembering pets.</div>
+        </div>
+        <div>
+          <strong>Explore</strong>
+          <nav aria-label="Footer navigation">
+            <ul style="list-style:none;padding:0;margin:10px 0 0">
+              <li><a href="#" data-nav="home">Memorials</a></li>
+              <li><a href="#" data-nav="community">Community</a></li>
+              <li><a href="#" data-nav="market">Marketplace</a></li>
+            </ul>
+          </nav>
+        </div>
+        <div>
+          <strong>Support</strong>
+          <div class="muted" style="margin-top:8px">Contact • Privacy • Terms</div>
+          <small style="display:block;margin-top:10px">© <span id="year"></span> Rememfur</small>
+        </div>
+      </div>
+    </div>
   </footer>
 
+  <!-- JS: carousel + single-page nav + create memorial logic (IndexedDB + quota) -->
+  <script>
+  // =========== Basic UI / Nav ============
+  document.getElementById('year').textContent = new Date().getFullYear();
+
+  const sections = {
+    home: document.getElementById('homeSection'),
+    create: document.getElementById('createSection'),
+    community: document.getElementById('communitySection'),
+    market: document.getElementById('marketSection'),
+    wellness: document.getElementById('wellnessSection')
+  };
+  function showSection(name){
+    Object.values(sections).forEach(s => s.classList.add('hidden'));
+    if(sections[name]) sections[name].classList.remove('hidden');
+    window.scrollTo({top:0,behavior:'smooth'});
+  }
+
+  // nav links
+  document.querySelectorAll('[data-nav]').forEach(a => {
+    a.addEventListener('click', (e) => { e.preventDefault(); const target = a.getAttribute('data-nav'); showSection(target); });
+  });
+  document.getElementById('nav-create').addEventListener('click', ()=> showSection('create'));
+  document.getElementById('nav-create-cta').addEventListener('click', (e)=>{ e.preventDefault(); showSection('create'); });
+
+  // Back to home buttons
+  document.getElementById('backHome').addEventListener('click', ()=> showSection('home'));
+
+  // =========== Carousel ============
+  (function(){
+    const container = document.getElementById('featuredCarousel');
+    if(!container) return;
+    const track = container.querySelector('.carousel-track');
+    const prev = container.querySelector('[data-carousel-prev]');
+    const next = container.querySelector('[data-carousel-next]');
+    let idx = 0;
+    const items = track.children;
+    const update = () => {
+      const cardWidth = items[0].getBoundingClientRect().width + 16;
+      const max = Math.max(0, items.length - 1);
+      track.style.transform = `translateX(${-idx * cardWidth}px)`;
+      items[idx].focus();
+    };
+    prev.addEventListener('click', ()=> { idx = Math.max(0, idx-1); update(); });
+    next.addEventListener('click', ()=> { idx = Math.min(items.length - 1, idx+1); update(); });
+    window.addEventListener('resize', update);
+    update();
+  })();
+
+  // =========== Create Memorial Logic (IndexedDB + Quota) ==========
+  (function(){
+    // Config & DOM refs
+    const STORAGE_KEY = 'rememfur_memorial_draft_v1';
+    const DB_NAME = 'rememfur_files_db';
+    const DB_STORE = 'files';
+    const DB_VERSION = 1;
+    const DEFAULT_QUOTA = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--quota-limit-bytes')) || 209715200;
+
+    const form = document.getElementById('memorialForm');
+    const stepSections = document.querySelectorAll('[data-step]');
+    const stepPills = document.querySelectorAll('[data-step-indicator]');
+    const progressBar = document.querySelector('.progress > i');
+    const draftStatus = document.getElementById('draftStatus');
+    const autosaveBadge = document.getElementById('autosaveBadge');
+    const thumbs = document.getElementById('thumbs');
+    const quotaBar = document.getElementById('quotaBar');
+    const quotaBanner = document.getElementById('quotaBanner');
+    const storageBadge = document.getElementById('storageBadge');
+    const storageBadgeTop = document.getElementById('storageBadgeTop');
+    const quotaInfoSmallTop = document.getElementById('quotaInfoSmallTop');
+
+    window._rememfur_files = window._rememfur_files || [];
+
+    // IndexedDB helpers
+    function openDb(){
+      return new Promise((resolve, reject)=>{
+        if(!('indexedDB' in window)) { resolve(null); return; }
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if(!db.objectStoreNames.contains(DB_STORE)){
+            const store = db.createObjectStore(DB_STORE, { keyPath: 'id' });
+            store.createIndex('createdAt', 'createdAt');
+          }
+        };
+        req.onerror = (e) => reject(e.target.error);
+        req.onsuccess = (e) => resolve(e.target.result);
+      });
+    }
+    async function saveFileToIDB(id, file){
+      const db = await openDb(); if(!db) return false;
+      return new Promise((resolve, reject)=>{
+        const tx = db.transaction(DB_STORE, 'readwrite');
+        const store = tx.objectStore(DB_STORE);
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const blob = ev.target.result;
+          const item = { id, name: file.name, type: file.type, size: file.size, createdAt: Date.now(), data: blob };
+          const req = store.put(item);
+          req.onsuccess = ()=> resolve(true);
+          req.onerror = (e)=> reject(e.target.error);
+        };
+        reader.onerror = (err)=> reject(err);
+        reader.readAsArrayBuffer(file);
+      });
+    }
+    async function loadAllFilesFromIDB(){
+      const db = await openDb(); if(!db) return [];
+      return new Promise((resolve, reject)=>{
+        const tx = db.transaction(DB_STORE, 'readonly');
+        const store = tx.objectStore(DB_STORE);
+        const req = store.getAll();
+        req.onsuccess = (e) => {
+          const results = e.target.result || [];
+          const files = results.map(r => {
+            const blob = new Blob([r.data], { type: r.type });
+            try { return new File([blob], r.name, { type: r.type, lastModified: r.createdAt }); }
+            catch(err){ blob.name = r.name; return blob; }
+          });
+          resolve(files);
+        };
+        req.onerror = (e)=> reject(e.target.error);
+      });
+    }
+    async function clearFilesFromIDB(){ const db = await openDb(); if(!db) return; return new Promise((resolve,reject)=>{ const tx=db.transaction(DB_STORE,'readwrite'); const store=tx.objectStore(DB_STORE); const req=store.clear(); req.onsuccess=()=>resolve(true); req.onerror=(e)=>reject(e.target.error); }); }
+
+    // Quota helpers
+    async function estimateStorage(){
+      try{
+        if(navigator.storage && navigator.storage.estimate){
+          const est = await navigator.storage.estimate();
+          return { usage: est.usage || 0, quota: est.quota || DEFAULT_QUOTA };
+        }
+        return { usage:0, quota:DEFAULT_QUOTA };
+      }catch(err){ return { usage:0, quota:DEFAULT_QUOTA }; }
+    }
+    async function computeIdbFilesSize(){
+      const db = await openDb(); if(!db) return 0;
+      return new Promise((resolve,reject)=>{ const tx=db.transaction(DB_STORE,'readonly'); const store=tx.objectStore(DB_STORE); const req=store.getAll(); req.onsuccess=(e)=>{ const list=e.target.result||[]; const total=list.reduce((s,it)=>s+(it.size||0),0); resolve(total); }; req.onerror=(e)=>reject(e.target.error); });
+    }
+    function formatBytes(n){ if(!n && n!==0) return '—'; if(n<1024) return n+' B'; if(n<1024*1024) return (n/1024).toFixed(1)+' KB'; if(n<1024*1024*1024) return (n/(1024*1024)).toFixed(1)+' MB'; return (n/(1024*1024*1024)).toFixed(2)+' GB'; }
+    async function getTotalUsedByApp(){ const est=await estimateStorage(); const idbFiles=await computeIdbFilesSize(); const memFiles=(window._rememfur_files||[]).reduce((s,f)=> s + (f.size||0), 0); const usage = est.usage && est.usage>0 ? est.usage : idbFiles + memFiles; const quota = est.quota || DEFAULT_QUOTA; return { usage, idbFiles, memFiles, quota }; }
+    async function refreshQuotaUI(){
+      try{
+        const { usage, idbFiles, memFiles, quota } = await getTotalUsedByApp();
+        const used = Math.min(usage, quota);
+        const pct = Math.round((used / quota) * 100);
+        quotaBar.style.width = Math.min(100, pct) + '%';
+        storageBadge.textContent = `${formatBytes(used)} / ${formatBytes(quota)}`;
+        storageBadgeTop.textContent = storageBadge.textContent;
+        quotaInfoSmallTop.textContent = `${Math.round(pct)}% used • files: ${formatBytes(idbFiles)} (on-disk)`;
+        const nearThreshold = pct >= 85 && pct < 100;
+        const over = pct >= 100;
+        if(over){ quotaBanner.classList.remove('hidden'); quotaBanner.innerHTML = `<strong>Storage limit exceeded</strong><div style="margin-top:6px">Your drafts are using more than the allowed ${formatBytes(quota)}. Remove some files or clear your draft to continue adding files.</div>`; }
+        else if(nearThreshold){ quotaBanner.classList.remove('hidden'); quotaBanner.innerHTML = `<strong>Storage nearly full</strong><div style="margin-top:6px">You have used ${Math.round(pct)}% of the available ${formatBytes(quota)}. Consider removing large files or exporting and clearing your draft.</div>`; }
+        else { quotaBanner.classList.add('hidden'); }
+        return { usage, quota, pct, idbFiles, memFiles };
+      }catch(err){ console.warn(err); storageBadge.textContent='—'; storageBadgeTop.textContent='—'; quotaBar.style.width='0%'; quotaBanner.classList.add('hidden'); return {usage:0,quota:DEFAULT_QUOTA,pct:0}; }
+    }
+
+    // UI: files handling
+    const uploader = document.getElementById('uploader');
+    const fileInput = document.getElementById('fileInput');
+    uploader && uploader.addEventListener('click', ()=> fileInput.click());
+    uploader && uploader.addEventListener('keydown', (e)=>{ if(e.key === 'Enter' || e.key === ' ') fileInput.click();});
+    fileInput && fileInput.addEventListener('change', async (e)=>{ await handleFileAdd(Array.from(e.target.files)); fileInput.value=''; });
+
+    uploader && uploader.addEventListener('dragover', (e)=>{ e.preventDefault(); uploader.style.borderColor='#d7c9b6';});
+    uploader && uploader.addEventListener('dragleave', (e)=>{ uploader.style.borderColor='#efe6db';});
+    uploader && uploader.addEventListener('drop', async (e)=>{ e.preventDefault(); uploader.style.borderColor='#efe6db'; await handleFileAdd(Array.from(e.dataTransfer.files)); });
+
+    async function willExceedQuotaIfAdd(totalNewSize){
+      const { usage, quota } = await getTotalUsedByApp();
+      const projected = usage + totalNewSize;
+      return projected > quota;
+    }
+
+    async function handleFileAdd(files){
+      const addSize = files.reduce((s,f)=> s + (f.size||0), 0);
+      const over = await willExceedQuotaIfAdd(addSize);
+      if(over){
+        alert('Adding these files would exceed your local storage quota. Please remove some existing files or clear your draft before adding new files.');
+        await refreshQuotaUI();
+        return;
+      }
+      for(const f of files){
+        if(window._rememfur_files.length >= 48) break;
+        window._rememfur_files.push(f);
+      }
+      renderThumbs();
+      scheduleAutosave();
+    }
+    function renderThumbs(){
+      thumbs.innerHTML = '';
+      for(let i=0;i<window._rememfur_files.length;i++){
+        const f = window._rememfur_files[i];
+        const div = document.createElement('div'); div.className='thumb';
+        const rm = document.createElement('button'); rm.className='rm'; rm.innerHTML='×'; rm.title='Remove file';
+        rm.addEventListener('click', ()=> removeFileAtIndex(i));
+        div.appendChild(rm);
+        try{
+          if(f.type && f.type.startsWith('image/')){
+            const img = document.createElement('img'); div.appendChild(img);
+            const reader = new FileReader(); reader.onload = e => img.src = e.target.result; reader.readAsDataURL(f);
+          } else {
+            const icon = document.createElement('div'); icon.style.fontSize='11px'; icon.style.padding='6px'; icon.textContent = f.name; div.appendChild(icon);
+          }
+        }catch(err){ const txt=document.createElement('div'); txt.textContent = (f.name||'file'); div.appendChild(txt); }
+        thumbs.appendChild(div);
+      }
+      refreshQuotaUI();
+    }
+    async function removeFileAtIndex(index){ window._rememfur_files.splice(index,1); renderThumbs(); scheduleAutosave(); }
+
+    // persist files to IDB
+    async function persistFilesToIDB(){
+      try{
+        const db = await openDb(); if(!db) return false;
+        await clearFilesFromIDB();
+        const saves=[];
+        for(const f of window._rememfur_files){
+          const id = Date.now() + '::' + f.name + '::' + Math.floor(Math.random()*1000);
+          saves.push(saveFileToIDB(id, f));
+        }
+        await Promise.all(saves);
+        await refreshQuotaUI();
+        return true;
+      }catch(err){ console.warn('persistFilesToIDB',err); return false; }
+    }
+
+    // Navigation steps & validation
+    const TOTAL_STEPS = 7; let step = 1;
+    function showStep(n){
+      step = n;
+      stepSections.forEach(s => s.classList.toggle('hidden', Number(s.dataset.step) !== n));
+      const pct = Math.round((n / TOTAL_STEPS) * 100);
+      if(progressBar) progressBar.style.width = pct + '%';
+      Array.from(stepPills).forEach((p,i)=> p.classList.toggle('active', (i+1) === n));
+      if(n===7) updatePreview();
+      document.getElementById('formStep').value = String(n);
+    }
+    function inputs(){ return {
+      template: form.elements['template'] ? form.elements['template'].value : 'classic',
+      petName: form.elements['petName'] ? form.elements['petName'].value.trim() : '',
+      petSpecies: form.elements['petSpecies'] ? form.elements['petSpecies'].value : '',
+      petBreed: form.elements['petBreed'] ? form.elements['petBreed'].value.trim() : '',
+      petDob: form.elements['petDob'] ? form.elements['petDob'].value : '',
+      petDod: form.elements['petDod'] ? form.elements['petDod'].value : '',
+      petShort: form.elements['petShort'] ? form.elements['petShort'].value.trim() : '',
+      files: window._rememfur_files || [],
+      tribute: form.elements['tribute'] ? form.elements['tribute'].value.trim() : '',
+      privacy: (()=>{
+        const p = form.elements['privacy']; if(!p) return 'public'; for(const el of p) if(el.checked) return el.value; return 'public';
+      })(),
+      notifyEmail: form.elements['notifyEmail'] ? form.elements['notifyEmail'].value.trim() : '',
+      gifts: Array.from(form.querySelectorAll('input[name="gifts"]:checked')).map(i=>i.value)
+    }; }
+    function canAdvance(currentStep, final=false){
+      if(currentStep===1) return true;
+      if(currentStep===2){ if(!inputs().petName){ alert("Please enter your pet's name."); return false; } return true; }
+      if(currentStep===3) return true;
+      if(currentStep===4){ if(!inputs().tribute){ alert('Please write a short tribute before continuing.'); return false; } return true; }
+      if(currentStep===5) return true;
+      if(currentStep===6) return true;
+      if(currentStep===7){ if(!inputs().petName){ alert('Pet name required.'); showStep(2); return false;} if(!inputs().tribute){ alert('Tribute required.'); showStep(4); return false;} return true; }
+      return true;
+    }
+
+    // Build payload
+    function buildPayload(){
+      const fmeta = (window._rememfur_files||[]).map(f=>({name:f.name,size:f.size,type:f.type,lastModified:f.lastModified||Date.now()}));
+      const val = inputs();
+      return { template:val.template, petName:val.petName, petSpecies:val.petSpecies, petBreed:val.petBreed, petDob:val.petDob, petDod:val.petDod, petShort:val.petShort, files:fmeta, tribute:val.tribute, privacy:val.privacy, notifyEmail:val.notifyEmail, gifts:val.gifts, createdAt:new Date().toISOString() };
+    }
+
+    // Update preview
+    function updatePreview(){
+      const val = inputs();
+      document.getElementById('previewName').textContent = val.petName || '[Pet Name]';
+      document.getElementById('previewMeta').textContent = (val.petDob||'—') + ' — ' + (val.petDod||'—');
+      document.getElementById('previewStory').textContent = val.tribute || '[Tribute will appear here]';
+      const pThumbs = document.getElementById('previewThumbs'); pThumbs.innerHTML='';
+      for(const f of inputs().files){
+        if(f.type && f.type.startsWith('image/')){
+          const img=document.createElement('img'); img.style.width='64px'; img.style.height='64px'; img.style.objectFit='cover';
+          const reader=new FileReader(); reader.onload=e=>img.src=e.target.result; reader.readAsDataURL(f); pThumbs.appendChild(img);
+        } else {
+          const span=document.createElement('div'); span.textContent=f.name; span.className='muted'; pThumbs.appendChild(span);
+        }
+      }
+    }
+
+    // Autosave & persistence
+    let savingLock=false;
+    async function saveDraft(manual=false){
+      if(savingLock) return;
+      try{
+        savingLock=true;
+        const payload = buildPayload();
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+        if((window._rememfur_files||[]).length>0){
+          const willExceed = await willExceedQuotaIfAdd(0);
+          if(willExceed){
+            draftStatus.textContent = 'Draft saved (files not persisted: quota exceeded)';
+            quotaBanner.classList.remove('hidden');
+          } else {
+            await persistFilesToIDB();
+            draftStatus.textContent = manual ? 'Saved (manual)' : 'Draft saved';
+          }
+        } else {
+          draftStatus.textContent = manual ? 'Saved (manual)' : 'Draft saved';
+        }
+        if(!manual) autosaveBadge.textContent = 'Autosave: on';
+        await refreshQuotaUI();
+      }catch(err){ console.warn('saveDraft',err); draftStatus.textContent='Draft save failed'; }
+      finally{ savingLock=false; }
+    }
+
+    function loadDraft(){
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if(!raw){ alert('No draft found'); return; }
+      try{
+        const data = JSON.parse(raw);
+        if(data.template) for(const r of form.querySelectorAll('input[name="template"]')) r.checked = (r.value === data.template);
+        if(data.petName) form.elements['petName'].value = data.petName || '';
+        if(data.petSpecies) form.elements['petSpecies'].value = data.petSpecies || '';
+        if(data.petBreed) form.elements['petBreed'].value = data.petBreed || '';
+        if(data.petDob) form.elements['petDob'].value = data.petDob || '';
+        if(data.petDod) form.elements['petDod'].value = data.petDod || '';
+        if(data.petShort) form.elements['petShort'].value = data.petShort || '';
+        if(data.tribute) form.elements['tribute'].value = data.tribute || '';
+        if(data.privacy) for(const r of form.querySelectorAll('input[name="privacy"]')) r.checked = (r.value === data.privacy);
+        if(data.notifyEmail) form.elements['notifyEmail'].value = data.notifyEmail || '';
+        if(data.gifts && Array.isArray(data.gifts)) for(const g of data.gifts){ const el=form.querySelector(`input[name="gifts"][value="${g}"]`); if(el) el.checked=true; }
+        draftStatus.textContent = 'Draft loaded (files may need restoring)';
+      }catch(e){ console.error(e); alert('Failed to load draft'); }
+    }
+
+    // file restore wrapper
+    async function restoreFilesFromIDBToMemory(){
+      try{ const files = await loadAllFilesFromIDB(); window._rememfur_files = files; renderThumbs(); draftStatus.textContent='Draft loaded (files restored)'; }catch(e){ console.warn(e); alert('Failed to restore files from local storage'); }
+    }
+
+    // UI events
+    document.getElementById('nextBtn').addEventListener('click', ()=>{ if(canAdvance(step)){ showStep(Math.min(TOTAL_STEPS, step+1)); saveDraft(); } });
+    document.getElementById('prevBtn').addEventListener('click', ()=> showStep(Math.max(1, step-1)));
+    const saveManualBtn = document.getElementById('saveManual'); if(saveManualBtn) saveManualBtn.addEventListener('click', ()=> saveDraft(true));
+    document.getElementById('loadDraft').addEventListener('click', async ()=>{ if(!localStorage.getItem(STORAGE_KEY)){ alert('No draft found'); return; } loadDraft(); await restoreFilesFromIDBToMemory(); });
+    document.getElementById('clearDraft').addEventListener('click', async ()=>{ if(confirm('Clear local draft? This cannot be undone.')){ localStorage.removeItem(STORAGE_KEY); await clearFilesFromIDB(); window._rememfur_files=[]; renderThumbs(); draftStatus.textContent='No draft'; autosaveBadge.textContent='Autosave: off'; alert('Draft cleared (local only).'); await refreshQuotaUI(); } });
+
+    document.getElementById('exportJson').addEventListener('click', ()=>{ const payload=buildPayload(); const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='memorial-draft.json'; a.click(); URL.revokeObjectURL(url); });
+
+    document.getElementById('publishBtn').addEventListener('click', async ()=>{ if(!canAdvance(step,true)) return; const payload=buildPayload(); const idbFiles=await loadAllFilesFromIDB(); payload.files = idbFiles.map(f=>({name:f.name,size:f.size,type:f.type})); const win=window.open('','_blank','width=700,height=600'); if(win){ win.document.write('<pre style="white-space:pre-wrap;font-family:monospace">'+escapeHtml(JSON.stringify(payload,null,2))+'</pre>'); win.document.title='Published (demo) — memorial payload'; } localStorage.removeItem(STORAGE_KEY); await clearFilesFromIDB(); window._rememfur_files=[]; renderThumbs(); draftStatus.textContent='Published (demo)'; autosaveBadge.textContent='Autosave: off'; await refreshQuotaUI(); });
+
+    // autosave on input
+    let autosaveTimeout=null;
+    function scheduleAutosave(){ autosaveBadge.textContent='Autosave: on'; if(autosaveTimeout) clearTimeout(autosaveTimeout); autosaveTimeout=setTimeout(()=>{ saveDraft(); }, 900); }
+    form.addEventListener('input', ()=> scheduleAutosave());
+
+    function escapeHtml(s){ return (s+'').replace(/[&<>"']/g, (m)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+
+    // init UI
+    showStep(1);
+    renderThumbs();
+    refreshQuotaUI();
+    setInterval(refreshQuotaUI, 10000);
+    window.addEventListener('beforeunload', async ()=>{ try{ await saveDraft(); }catch(err){} });
+
+    // keyboard nav
+    document.addEventListener('keydown', (e)=>{ if(e.key==='Escape'){ showSection('home'); } if(e.key==='ArrowRight' && (document.activeElement.tagName!=='INPUT' && document.activeElement.tagName!=='TEXTAREA')){ if(canAdvance(step)) showStep(Math.min(TOTAL_STEPS, step+1)); } if(e.key==='ArrowLeft'){ showStep(Math.max(1, step-1)); } });
+
+  })();
+  </script>
 </body>
 </html>
