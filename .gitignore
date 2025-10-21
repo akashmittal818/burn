@@ -1,0 +1,26 @@
+# OS files
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Editors/IDE
+.vscode/
+.idea/
+*.swp
+
+# Dependencies
+node_modules/
+
+# Builds/coverage
+build/
+dist/
+coverage/
+
+# Environment files
+.env
+.env.*.local
